@@ -165,6 +165,9 @@ function renderLogistics(){
   const units=sum(rows,16);
   const base=units?sum(rows.map(r=>[ (r[16]||0)*(r[17]||0) ]),0)/units:0;
   const opt=units?sum(rows.map(r=>[ (r[16]||0)*(r[18]||0) ]),0)/units:0;
+  const picks=sum(rows,20);
+  const coiT=i=>picks?sum(rows.map(r=>[(r[20]||0)*(r[i]||0)]),0)/picks:0;
+  const coiRand=coiT(23), coiAbc=coiT(24), coiOpt=coiT(25);
   const waves=DATA.wave.filter(r=>r[0]===S.ind);
   const wb=waves.length?sum(waves,2)/waves.length:0, wo=waves.length?sum(waves,3)/waves.length:0;
   kpiCards([
@@ -175,16 +178,23 @@ function renderLogistics(){
     ["行程降幅（筛选后重算）",base?(100*(1-opt/base)).toFixed(1)+"%":"—"],
     ["A近区出货占比（筛选内）",pct(sum(rows.filter(r=>r[19]==="A近区"),16),units)],
     ["波次距离降幅（3000波仿真·仅随行业）",wb?(100*(1-wo/wb)).toFixed(1)+"%":"—"],
+    ["COI行程·ABC空间约束（拣货行次加权）",coiAbc.toFixed(2)],
+    ["COI行程·COI布位（模拟体积）",coiOpt.toFixed(2)],
+    ["COI降幅 vs ABC空间约束（筛选后重算）",coiAbc?(100*(1-coiOpt/coiAbc)).toFixed(1)+"%":"—"],
   ]);
   const zones=["A近区","B中区","C远区"].map(z=>[z+"出货量",sum(rows.filter(r=>r[19]===z),16),
     pct(sum(rows.filter(r=>r[19]===z),16),units)+" · "+fmt(rows.filter(r=>r[19]===z).length)+" SKU"]);
   document.getElementById("charts").innerHTML =
     bars("库区出货量结构（筛选后重算）",zones)+
     bars("期望行程对比（出货量加权）",[["随机基线",base,base.toFixed(2)],["ABC库位",opt,opt.toFixed(2)]])+
-    bars("波次平均距离（仿真）",[["基线",wb,wb.toFixed(1)],["优化",wo,wo.toFixed(1)]]);
+    bars("波次平均距离（仿真）",[["基线",wb,wb.toFixed(1)],["优化",wo,wo.toFixed(1)]])+
+    bars("COI空间约束行程对比（拣货行次加权·体积模拟）",[["随机空间",coiRand,coiRand.toFixed(2)],["ABC空间约束",coiAbc,coiAbc.toFixed(2)],["COI布位",coiOpt,coiOpt.toFixed(2)]]);
   renderTable("库位明细",[["SKU",1],["品类族",2],["ABC",3],["库区",19],
     ["近52周出货量",16,fmt],["基线距离",17,v=>v==null?"—":v.toFixed(1)],
-    ["优化距离",18,v=>v==null?"—":v.toFixed(1)]],rows);
+    ["优化距离",18,v=>v==null?"—":v.toFixed(1)],
+    ["拣货行次",20,fmt],["单件体积·模拟(L)",21,v=>v==null?"—":v.toFixed(3)],
+    ["COI指数",22,v=>v==null?"—":v.toFixed(4)],
+    ["COI布位距离",25,v=>v==null?"—":v.toFixed(1)]],rows);
 }
 function renderFilters(){
   document.getElementById("filters").innerHTML = filterSpecs().map(([k,label,rows,i])=>
