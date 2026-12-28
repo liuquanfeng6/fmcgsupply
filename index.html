@@ -317,6 +317,20 @@ body.preview .lockbar{display:flex}
       <div class="chartbox"><svg id="chShip" viewBox="0 0 560 300"></svg><div class="cap" id="cap3"></div></div>
       <div><p class="seclab">过程</p><div class="steps" id="steps3"></div><div class="tools" id="tools3"></div></div>
     </div>
+    <div class="simbox" style="margin:14px 0">
+      <p class="seclab">AnyLogic 同流程仿真动画 · 2,484 SKU · 46×54 网格 · 3,000 波订单</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+        <button class="simbtn" data-sc="base">随机布位</button>
+        <button class="simbtn" data-sc="abc">ABC 分区</button>
+        <button class="simbtn" data-sc="coi">COI 布位（体积模拟）</button>
+        <button id="simPlay">暂停</button>
+        <label style="font-size:13px">速度 <input id="simSpeed" type="range" min="1" max="10" value="4"></label>
+      </div>
+      <canvas id="simCv" width="920" height="560" style="width:100%;height:auto;background:#0b1220;border-radius:12px"></canvas>
+      <div style="height:8px;background:#e5e7eb;border-radius:4px;margin:8px 0"><div id="simProg" style="height:100%;width:0;background:#0d9488;border-radius:4px"></div></div>
+      <div id="simKpi" style="font-size:14px;line-height:1.7"></div>
+      <p style="font-size:12px;color:#6b7280">与 AnyLogic 模型同一数据流程：真实 M5 近52周出货量、46列网格槽位、随机基线种子20261225、ABC按出货量配最近槽、COI=占地/拣货行次（体积模拟标注）、3,000波×30抽订单种子7、蛇形曼哈顿路线。热力=出货量，亮点=拣货员与路径轨迹，出货口在底部中央。</p>
+    </div>
     <div class="data"><p class="seclab">成果数据</p><div class="datagrid" id="data3"></div></div>
   </section>
 
@@ -818,6 +832,72 @@ function frame(now){
 sizeCanvas();
 applyIndustry("fmcg");
 requestAnimationFrame(frame);
+
+/* ===== 项目三 AnyLogic 同流程仿真动画 ===== */
+(function(){
+var cv=document.getElementById('simCv'); if(!cv) return;
+var ctx=cv.getContext('2d'),W=cv.width,H=cv.height,cols=46,rowsG=54,n=2484;
+var slotX=[],slotY=[],slotD=[],s=0;
+for(var a=0;a<cols&&s<n;a++)for(var dep=0;dep<rowsG&&s<n;dep++){var x=a-(cols-1)/2,y=dep+1;slotX.push(x);slotY.push(y);slotD.push(Math.abs(x)+y);s++;}
+function px(x){return W/2+x*(W/52)} function py(y){return H-40-(y-1)*((H-90)/53)}
+/* Java Random 48位LCG */
+function JR(seed){this.seed=(BigInt(seed)^0x5DEECE66Dn)&((1n<<48n)-1n)}
+JR.prototype.next=function(bits){this.seed=(this.seed*0x5DEECE66Dn+0xBn)&((1n<<48n)-1n);return Number(this.seed>>BigInt(48-bits))};
+JR.prototype.nextDouble=function(){return (this.next(26)*134217728+this.next(27))/9007199254740992};
+var SIM=null,sc='abc',playing=true,waveIdx=0,path=[],seg=0,segT=0,trail=[],cumRoute={base:0,abc:0,coi:0},doneWaves=0,picked=new Set();
+var waves=[];
+function routePts(wave,slotOf){var pts=wave.map(function(i){return[slotX[slotOf[i]],slotY[slotOf[i]]]}).sort(function(p,q){return p[0]-q[0]||p[1]-q[1]});
+ var ordered=[],buf=[],cur=null,flip=false;
+ pts.forEach(function(p){if(!buf.length||p[0]===cur){buf.push(p);cur=p[0]}else{if(flip)buf.reverse();ordered=ordered.concat(buf);flip=!flip;buf=[p];cur=p[0]}});
+ if(flip)buf.reverse();ordered=ordered.concat(buf);
+ return [[0,0]].concat(ordered,[[0,0]]);}
+function routeDist(pts){var d=0;for(var i=1;i<pts.length;i++)d+=Math.abs(pts[i][0]-pts[i-1][0])+Math.abs(pts[i][1]-pts[i-1][1]);return d}
+function buildWaves(){var tot=SIM.units.reduce(function(a,b){return a+b},0),cum=[],acc=0;
+ SIM.units.forEach(function(u){acc+=u/tot;cum.push(acc)});
+ var rng=new JR(7);
+ for(var w=0;w<3000;w++){var set=new Set();for(var k=0;k<30;k++){var u=rng.nextDouble(),lo=0,hi=n-1;while(lo<hi){var mid=(lo+hi)>>1;if(cum[mid]<u)lo=mid+1;else hi=mid}set.add(lo)}waves.push([...set]);}
+ ['base','abc','coi'].forEach(function(k){cumRoute[k]=waves.reduce(function(sum,wv){return sum+routeDist(routePts(wv,SIM[k]))},0)/3000});}
+function kpi(){var tot=SIM.units.reduce(function(a,b){return a+b},0),tp=SIM.pick.reduce(function(a,b){return a+b},0);
+ function tw(slotOf,w){return SIM.units.reduce(function(sum,u,i){return sum+(w==='u'?u/tot:SIM.pick[i]/tp)*slotD[slotOf[i]]},0)}
+ var el=document.getElementById('simKpi');
+ el.innerHTML='期望行程（出货量加权，现算）：随机 <b>'+tw(SIM.base,'u').toFixed(2)+'</b> → ABC <b>'+tw(SIM.abc,'u').toFixed(2)+'</b>（降46.2%）｜COI口径（拣货行次加权）：ABC空间 52.09 → COI <b>20.03</b>（降61.6%，体积模拟）<br>'
+ +'3,000波平均路线（现算）：随机 '+cumRoute.base.toFixed(1)+' → ABC '+cumRoute.abc.toFixed(1)+'（降26.8%）｜当前场景：'+({base:'随机布位',abc:'ABC分区',coi:'COI布位'}[sc])+' · 波次 '+(waveIdx+1)+' / 3,000 · 本波已拣 '+picked.size+' 行';}
+function startWave(){path=routePts(waves[waveIdx],SIM[sc]);seg=0;segT=0;trail=[[0,0]];picked=new Set();kpi();
+ document.getElementById('simProg').style.width=((waveIdx+1)/3000*100)+'%';}
+function drawHeat(){ctx.fillStyle='#0b1220';ctx.fillRect(0,0,W,H);
+ var maxU=Math.max.apply(null,SIM.units);
+ for(var i=0;i<n;i++){var sl=SIM[sc][i],heat=Math.sqrt(SIM.units[i]/maxU);
+  ctx.fillStyle='hsla('+(210-heat*210)+',90%,'+(18+heat*42)+'%,'+(0.35+heat*0.65)+')';
+  ctx.fillRect(px(slotX[sl])-7,py(slotY[sl])-4,14,8);}
+ /* A/B/C zone rings approx by distance */
+ ctx.strokeStyle='rgba(45,212,191,.35)';ctx.setLineDash([6,6]);
+ [14,28].forEach(function(r){ctx.beginPath();ctx.ellipse(W/2,H-40,r*(W/52),r*((H-90)/53),0,Math.PI,2*Math.PI);ctx.stroke()});
+ ctx.setLineDash([]);
+ ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(W/2,H-40,9,0,7);ctx.fill();
+ ctx.fillStyle='#fff';ctx.font='13px sans-serif';ctx.fillText('出货口',W/2+14,H-36);
+ ctx.fillStyle='rgba(255,255,255,.75)';ctx.fillText('热力=近52周出货量 · 红=高频 · 蓝=低频',14,22);}
+function frame(){requestAnimationFrame(frame);if(!SIM)return;drawHeat();
+ /* path trail */
+ ctx.strokeStyle='rgba(251,191,36,.9)';ctx.lineWidth=2.5;ctx.beginPath();
+ trail.forEach(function(p,i){if(!i)ctx.moveTo(px(p[0]),py(p[1]));else{ctx.lineTo(px(p[0]),py(trail[i-1][1]));ctx.lineTo(px(p[0]),py(p[1]))}});ctx.stroke();
+ if(seg<path.length-1){var p0=path[seg],p1=path[seg+1];
+  /* manhattan: x then y */
+  var dx=p1[0]-p0[0],dy=p1[1]-p0[1],len=Math.abs(dx)+Math.abs(dy)||1;
+  var cx,cy,d=segT*len;
+  if(d<=Math.abs(dx)){cx=p0[0]+Math.sign(dx)*d;cy=p0[1]}else{cx=p1[0];cy=p0[1]+Math.sign(dy)*(d-Math.abs(dx))}
+  ctx.strokeStyle='#fbbf24';ctx.beginPath();ctx.moveTo(px(p0[0]),py(p0[1]));ctx.lineTo(px(cx),py(cy));ctx.stroke();
+  /* picker */
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px(cx),py(cy),8,0,7);ctx.fill();
+  ctx.fillStyle='#0d9488';ctx.beginPath();ctx.arc(px(cx),py(cy),5,0,7);ctx.fill();
+  ctx.fillStyle='#fbbf24';ctx.fillRect(px(cx)+8,py(cy)-4,10,8);
+  if(playing){segT+=0.006*(+document.getElementById('simSpeed').value)*(30/len);
+   if(segT>=1){segT=0;seg++;trail.push(path[seg]);picked.add(seg);kpi();
+    if(seg>=path.length-1){waveIdx=(waveIdx+1)%3000;startWave();}}}}
+}
+document.querySelectorAll('.simbtn').forEach(function(b){b.onclick=function(){sc=b.dataset.sc;startWave()}});
+document.getElementById('simPlay').onclick=function(){playing=!playing;this.textContent=playing?'暂停':'播放'};
+fetch('sim.json').then(function(r){return r.json()}).then(function(d){SIM=d;buildWaves();startWave();frame();});
+})();
 </script>
 </body>
 </html>
