@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>供应链三项目 BI 看板 · 快消版</title>
+<title>供应链三项目 BI 看板 · 快消场景</title>
 <style>
 *{box-sizing:border-box}body{margin:0;overflow-x:clip;font-family:"PingFang SC","Microsoft YaHei",sans-serif;background:#f4f6f8;color:#1c2733}
 header{background:#173a5e;color:#fff;padding:18px 24px}header h1{margin:0;font-size:22px}
@@ -34,8 +34,8 @@ th{cursor:pointer;background:#f0f3f6;user-select:none}
 footer{padding:16px 24px;font-size:12px;color:#6b7a87;max-width:1280px;margin:0 auto}
 @media(max-width:640px){main{padding:12px}header{padding:14px}.bar{padding:10px 12px;gap:8px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{min-width:0;padding:11px 12px}.kpi .v{font-size:20px;overflow-wrap:anywhere}.grid{grid-template-columns:minmax(0,1fr)}.brow .lb{width:64px}.brow .vl{width:auto;min-width:72px;text-align:right}.bar label{display:flex;flex-wrap:wrap;gap:4px;align-items:center}footer{padding:14px 12px}table{white-space:normal;font-size:12px}th,td{padding:6px 5px;overflow-wrap:anywhere}}
 </style></head><body>
-<header><h1>供应链三项目 BI 看板 · 快消版</h1>
-<p>计划 / 采购 / 物流 · 快消版 · 所有 KPI 由底层明细在浏览器内实时重算　<a href="index.html" style="color:#fff;font-weight:700">← 返回全流程演示</a></p></header>
+<header><h1>供应链三项目 BI 看板 · 快消场景</h1>
+<p>计划 / 采购 / 物流 · 快消场景 · 所有 KPI 由底层明细在浏览器内实时重算　<a href="index.html" style="color:#fff;font-weight:700">← 返回全流程演示</a></p></header>
 <div class="bar">
  <span class="tabs" id="tabs"></span>
  <span id="filters"></span>
@@ -216,7 +216,7 @@ function render(){
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.p===S.proj));
   const src = S.proj==="planning"?info.plan : S.proj==="supplier"?info.supp : info.logi;
   document.getElementById("note").innerHTML =
-    `<b>${esc(info.name)}版 · ${esc(info.sim)}</b>　数据来源：${esc(src)}。只引本行业数字。`;
+    `<b>快消场景 · ${esc(info.sim)}</b>　数据来源：${esc(src)}。只引本行业数字。`;
   renderFilters();
   if(S.proj==="planning") renderPlanning();
   else if(S.proj==="supplier") renderSupplier();
